@@ -1,4 +1,4 @@
-// Define the functor operations
+// Define the functor operations with continuations
 enum MyFunctor<A> {
     Append(String, String, A),
     ToString(i64, A),
