@@ -26,10 +26,7 @@ enum Free<F, A> {
 }
 
 // Implement basic Free Monad methods
-impl<F, A> Free<F, A>
-where
-    F: MyFunctorTrait<Free<F, A>>,
-{
+impl<F, A> Free<F, A> {
     // Create a pure value
     fn pure(x: A) -> Self {
         Free::Pure(x)
@@ -45,13 +42,12 @@ where
         match self {
             Free::Pure(x) => f(x),
             Free::Free(fa) => {
-                // Map over the continuation in the functor
-                let mapped = fa.map(move |cont: Free<F, A>| {
+                // We need to map over the continuation in the functor
+                // But first, we need to handle the type correctly
+                Free::Free(fa.map(move |cont| {
                     // The continuation is of type Free<F, A>, so we can call and_then on it
                     cont.and_then(f)
-                });
-                // The mapped result is of type MyFunctor<Free<F, B>>, which is what we need
-                Free::Free(mapped)
+                }))
             }
         }
     }
@@ -64,26 +60,6 @@ where
         match self {
             Free::Pure(x) => pure(x),
             Free::Free(fa) => f(fa),
-        }
-    }
-}
-
-// Trait for our functor operations
-trait MyFunctorTrait<A> {
-    fn map<B, F>(self, f: F) -> MyFunctor<B>
-    where
-        F: FnOnce(A) -> B;
-}
-
-impl<A> MyFunctorTrait<A> for MyFunctor<A> {
-    fn map<B, F>(self, f: F) -> MyFunctor<B>
-    where
-        F: FnOnce(A) -> B,
-    {
-        match self {
-            MyFunctor::Append(s1, s2, cont) => MyFunctor::Append(s1, s2, f(cont)),
-            MyFunctor::ToString(i, cont) => MyFunctor::ToString(i, f(cont)),
-            MyFunctor::String(s, cont) => MyFunctor::String(s, f(cont)),
         }
     }
 }
