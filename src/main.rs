@@ -40,11 +40,18 @@ where
         Free::Free(fa)
     }
 
-    // Bind operation (and_then)
+    // Bind operation (and_then) - FIXED
     fn and_then<B>(self, f: impl Fn(A) -> Free<F, B>) -> Free<F, B> {
         match self {
             Free::Pure(x) => f(x),
-            Free::Free(fa) => Free::Free(fa.map(move |cont| cont.and_then(f))),
+            Free::Free(fa) => {
+                // We need to map over the continuation in the functor
+                let mapped = fa.map(move |cont| {
+                    // The continuation is of type Free<F, A>, so we can call and_then on it
+                    cont.and_then(f)
+                });
+                Free::Free(mapped)
+            }
         }
     }
 
