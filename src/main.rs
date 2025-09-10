@@ -68,12 +68,26 @@ impl<A> Free<A> {
     }
 }
 
-// Interpreter function
-fn interpret_my_functor(f: MyFunctor<String>) -> String {
-    match f {
-        MyFunctor::Append(s1, s2, _) => s1 + &s2,
-        MyFunctor::ToString(i, _) => i.to_string(),
-        MyFunctor::String(s, _) => s,
+// Interpreter function for the Free monad
+fn interpret_free(free: Free<String>) -> String {
+    match free {
+        Free::Pure(s) => s,
+        Free::Free(fa) => {
+            match fa {
+                MyFunctor::Append(s1, s2, cont) => {
+                    let cont_result = interpret_free(*cont);
+                    s1 + &s2 + &cont_result
+                }
+                MyFunctor::ToString(i, cont) => {
+                    let cont_result = interpret_free(*cont);
+                    i.to_string() + &cont_result
+                }
+                MyFunctor::String(s, cont) => {
+                    let cont_result = interpret_free(*cont);
+                    s + &cont_result
+                }
+            }
+        }
     }
 }
 
@@ -83,11 +97,8 @@ fn main() {
         .and_then(|_| Free::liftF(MyFunctor::ToString(42, Box::new(Free::Pure("".to_string())))))
         .and_then(|_| Free::liftF(MyFunctor::String("Done".to_string(), Box::new(Free::Pure("".to_string())))));
 
-    // Interpret the program
-    let result = program.fold(
-        |f| interpret_my_functor(f),
-        |x| x,
-    );
+    // Interpret the program using our recursive interpreter
+    let result = interpret_free(program);
 
     println!("Result: {}", result);
 }
