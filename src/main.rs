@@ -22,7 +22,7 @@ impl<A> MyFunctor<A> {
 // Define the Free Monad specifically for our MyFunctor
 enum Free<A> {
     Pure(A),
-    Free(MyFunctor<Free<A>>),
+    Free(MyFunctor<Box<Free<A>>>),
 }
 
 // Implement basic Free Monad methods
@@ -33,7 +33,7 @@ impl<A> Free<A> {
     }
 
     // Lift a functor into the Free Monad
-    fn liftF(fa: MyFunctor<Free<A>>) -> Self {
+    fn liftF(fa: MyFunctor<Box<Free<A>>>) -> Self {
         Free::Free(fa)
     }
 
@@ -46,11 +46,11 @@ impl<A> Free<A> {
             Free::Pure(x) => f(x),
             Free::Free(fa) => {
                 // Map over the continuation in the functor
-                let mapped = fa.map(move |cont: Free<A>| {
-                    // The continuation is of type Free<A>, so we can call and_then on it
-                    cont.and_then(f)
+                let mapped = fa.map(move |cont: Box<Free<A>>| {
+                    // The continuation is of type Box<Free<A>>, so we can call and_then on it
+                    Box::new(cont.and_then(f))
                 });
-                // The mapped result is of type MyFunctor<Free<B>>, which is what we need
+                // The mapped result is of type MyFunctor<Box<Free<B>>>, which is what we need
                 Free::Free(mapped)
             }
         }
@@ -59,7 +59,7 @@ impl<A> Free<A> {
     // Interpret the Free Monad
     fn fold<B, G>(self, f: G, pure: impl Fn(A) -> B) -> B
     where
-        G: Fn(MyFunctor<Free<A>>) -> B,
+        G: Fn(MyFunctor<Box<Free<A>>>) -> B,
     {
         match self {
             Free::Pure(x) => pure(x),
@@ -79,9 +79,9 @@ fn interpret_my_functor(f: MyFunctor<String>) -> String {
 
 fn main() {
     // Build a program using the free monad
-    let program = Free::liftF(MyFunctor::Append("Hello, ".to_string(), "World!".to_string(), Free::Pure("".to_string())))
-        .and_then(|_| Free::liftF(MyFunctor::ToString(42, Free::Pure("".to_string()))))
-        .and_then(|_| Free::liftF(MyFunctor::String("Done".to_string(), Free::Pure("".to_string()))));
+    let program = Free::liftF(MyFunctor::Append("Hello, ".to_string(), "World!".to_string(), Box::new(Free::Pure("".to_string()))))
+        .and_then(|_| Free::liftF(MyFunctor::ToString(42, Box::new(Free::Pure("".to_string())))))
+        .and_then(|_| Free::liftF(MyFunctor::String("Done".to_string(), Box::new(Free::Pure("".to_string())))));
 
     // Interpret the program
     let result = program.fold(
