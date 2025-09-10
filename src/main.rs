@@ -59,7 +59,7 @@ where
 
 // Trait for our functor operations
 trait MyFunctorTrait<A> {
-    fn map<B, F>(self, f: F) -> Self
+    fn map<B, F>(self, f: F) -> MyFunctor<B>
     where
         F: FnOnce(A) -> B;
 }
