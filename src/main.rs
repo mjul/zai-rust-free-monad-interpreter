@@ -26,7 +26,10 @@ enum Free<F, A> {
 }
 
 // Implement basic Free Monad methods
-impl<F, A> Free<F, A> {
+impl<F, A> Free<F, A>
+where
+    F: MyFunctorTrait<Free<F, A>>,
+{
     // Create a pure value
     fn pure(x: A) -> Self {
         Free::Pure(x)
@@ -37,17 +40,21 @@ impl<F, A> Free<F, A> {
         Free::Free(fa)
     }
 
-    // Bind operation (and_then) - FIXED
-    fn and_then<B>(self, f: impl Fn(A) -> Free<F, B>) -> Free<F, B> {
+    // Bind operation (and_then)
+    fn and_then<B>(self, f: impl Fn(A) -> Free<F, B>) -> Free<F, B>
+    where
+        F: MyFunctorTrait<Free<F, B>>,
+    {
         match self {
             Free::Pure(x) => f(x),
             Free::Free(fa) => {
-                // We need to map over the continuation in the functor
-                // But first, we need to handle the type correctly
-                Free::Free(fa.map(move |cont| {
+                // Map over the continuation in the functor
+                let mapped = fa.map(move |cont: Free<F, A>| {
                     // The continuation is of type Free<F, A>, so we can call and_then on it
                     cont.and_then(f)
-                }))
+                });
+                // The mapped result is of type MyFunctor<Free<F, B>>, which is what we need
+                Free::Free(mapped)
             }
         }
     }
@@ -64,6 +71,26 @@ impl<F, A> Free<F, A> {
     }
 }
 
+// Trait for our functor operations
+trait MyFunctorTrait<A> {
+    fn map<B, F>(self, f: F) -> MyFunctor<B>
+    where
+        F: FnOnce(A) -> B;
+}
+
+impl<A> MyFunctorTrait<A> for MyFunctor<A> {
+    fn map<B, F>(self, f: F) -> MyFunctor<B>
+    where
+        F: FnOnce(A) -> B,
+    {
+        match self {
+            MyFunctor::Append(s1, s2, cont) => MyFunctor::Append(s1, s2, f(cont)),
+            MyFunctor::ToString(i, cont) => MyFunctor::ToString(i, f(cont)),
+            MyFunctor::String(s, cont) => MyFunctor::String(s, f(cont)),
+        }
+    }
+}
+
 // Interpreter function
 fn interpret_my_functor(f: MyFunctor<String>) -> String {
     match f {
@@ -75,9 +102,9 @@ fn interpret_my_functor(f: MyFunctor<String>) -> String {
 
 fn main() {
     // Build a program using the free monad
-    let program = Free::liftF(MyFunctor::Append("Hello, ".to_string(), "World!".to_string(), "".to_string()))
-        .and_then(|_| Free::liftF(MyFunctor::ToString(42, "".to_string())))
-        .and_then(|_| Free::liftF(MyFunctor::String("Done".to_string(), "".to_string())));
+    let program = Free::liftF(MyFunctor::Append("Hello, ".to_string(), "World!".to_string(), Free::Pure("".to_string())))
+        .and_then(|_| Free::liftF(MyFunctor::ToString(42, Free::Pure("".to_string()))))
+        .and_then(|_| Free::liftF(MyFunctor::String("Done".to_string(), Free::Pure("".to_string()))));
 
     // Interpret the program
     let result = program.fold(
