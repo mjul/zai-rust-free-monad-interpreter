@@ -19,6 +19,21 @@ impl<A> MyFunctor<A> {
     }
 }
 
+// Helper functions for creating MyFunctor instances
+impl<A> MyFunctor<A> {
+    fn append(s1: String, s2: String, cont: A) -> Self {
+        MyFunctor::Append(s1, s2, cont)
+    }
+
+    fn to_string(i: i64, cont: A) -> Self {
+        MyFunctor::ToString(i, cont)
+    }
+
+    fn string(s: String, cont: A) -> Self {
+        MyFunctor::String(s, cont)
+    }
+}
+
 // Define the Free Monad specifically for our MyFunctor
 enum Free<A> {
     Pure(A),
@@ -91,11 +106,26 @@ fn interpret_free(free: Free<String>) -> String {
     }
 }
 
+// Helper function to create a Free monad from a MyFunctor
+fn free_append(s1: String, s2: String) -> Free<String> {
+    Free::liftF(MyFunctor::append(s1, s2, Box::new(Free::Pure("".to_string()))))
+}
+
+fn free_to_string(i: i64) -> Free<String> {
+    Free::liftF(MyFunctor::to_string(i, Box::new(Free::Pure("".to_string()))))
+}
+
+fn free_string(s: String) -> Free<String> {
+    Free::liftF(MyFunctor::string(s, Box::new(Free::Pure("".to_string()))))
+}
+
 fn main() {
-    // Build a program using the free monad
-    let program = Free::liftF(MyFunctor::Append("Hello, ".to_string(), "World!".to_string(), Box::new(Free::Pure("".to_string()))))
-        .and_then(|_| Free::liftF(MyFunctor::ToString(42, Box::new(Free::Pure("".to_string())))))
-        .and_then(|_| Free::liftF(MyFunctor::String("Done".to_string(), Box::new(Free::Pure("".to_string())))));
+    // Build the program: Append(Append(Append(Append(ToString(15), String(" + ")), ToString(27)), " = "), ToString(42))
+    let program = free_to_string(15)
+        .and_then(|_| free_string(" + ".to_string()))
+        .and_then(|_| free_to_string(27))
+        .and_then(|_| free_string(" = ".to_string()))
+        .and_then(|_| free_to_string(42));
 
     // Interpret the program using our recursive interpreter
     let result = interpret_free(program);
